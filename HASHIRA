@@ -1,0 +1,105 @@
+import java.math.BigInteger;
+import java.util.*;
+
+public class PolynomialConstantJSON {
+
+    public static void main(String[] args) {
+        // ----------------------------
+        // Test Case 1: Small JSON input
+        // ----------------------------
+        String smallJSON = "{\n" +
+                "  \"keys\": {\"n\": 4, \"k\": 3},\n" +
+                "  \"1\": {\"base\": \"10\", \"value\": \"4\"},\n" +
+                "  \"2\": {\"base\": \"2\", \"value\": \"111\"},\n" +
+                "  \"3\": {\"base\": \"10\", \"value\": \"12\"},\n" +
+                "  \"6\": {\"base\": \"4\", \"value\": \"213\"}\n" +
+                "}";
+
+        // ----------------------------
+        // Test Case 2: Large JSON input
+        // ----------------------------
+        String largeJSON = "{\n" +
+                "  \"keys\": {\"n\": 10, \"k\": 7},\n" +
+                "  \"1\": {\"base\": \"6\", \"value\": \"13444211440455345511\"},\n" +
+                "  \"2\": {\"base\": \"15\", \"value\": \"aed7015a346d635\"},\n" +
+                "  \"3\": {\"base\": \"15\", \"value\": \"6aeeb69631c227c\"},\n" +
+                "  \"4\": {\"base\": \"16\", \"value\": \"e1b5e05623d881f\"},\n" +
+                "  \"5\": {\"base\": \"8\", \"value\": \"316034514573652620673\"},\n" +
+                "  \"6\": {\"base\": \"3\", \"value\": \"2122212201122002221120200210011020220200\"},\n" +
+                "  \"7\": {\"base\": \"3\", \"value\": \"20120221122211000100210021102001201112121\"},\n" +
+                "  \"8\": {\"base\": \"6\", \"value\": \"20220554335330240002224253\"},\n" +
+                "  \"9\": {\"base\": \"12\", \"value\": \"45153788322a1255483\"},\n" +
+                "  \"10\": {\"base\": \"7\", \"value\": \"1101613130313526312514143\"}\n" +
+                "}";
+
+        BigInteger cSmall = parseAndCompute(smallJSON);
+        BigInteger cLarge = parseAndCompute(largeJSON);
+
+        System.out.println("Small Input Constant: " + cSmall);
+        System.out.println("Large Input Constant: " + cLarge);
+    }
+
+    // ----------------------------
+    // Parse JSON-like string and extract key, base, value
+    // ----------------------------
+    private static BigInteger parseAndCompute(String json) {
+        List<String[]> dataList = new ArrayList<>();
+
+        String[] lines = json.split("\n");
+        for (String line : lines) {
+            line = line.trim();
+            if (line.startsWith("\"") && line.contains("base")) {
+                String key = line.substring(1, line.indexOf("\": {")).trim();
+                String base = line.substring(line.indexOf("\"base\": \"") + 9, line.indexOf("\", \"value\""));
+                String value = line.substring(line.indexOf("\"value\": \"") + 10, line.lastIndexOf("\""));
+                dataList.add(new String[]{key, base, value});
+            }
+        }
+
+        String[][] dataArray = new String[dataList.size()][3];
+        dataList.toArray(dataArray);
+        return computeConstantTerm(dataArray);
+    }
+
+    // ----------------------------
+    // Compute constant term using BigInteger Lagrange
+    // ----------------------------
+    private static BigInteger computeConstantTerm(String[][] data) {
+        int n = data.length;
+        BigInteger[] xList = new BigInteger[n];
+        BigInteger[] yList = new BigInteger[n];
+
+        // Decode values
+        for (int i = 0; i < n; i++) {
+            xList[i] = new BigInteger(data[i][0]);         // key as x-coordinate
+            yList[i] = new BigInteger(data[i][2], Integer.parseInt(data[i][1])); // convert from base
+        }
+
+        // Step 1: compute common denominator
+        BigInteger commonDenominator = BigInteger.ONE;
+        for (int i = 0; i < n; i++) {
+            for (int j = 0; j < n; j++) {
+                if (i != j) {
+                    commonDenominator = commonDenominator.multiply(xList[i].subtract(xList[j]));
+                }
+            }
+        }
+
+        // Step 2: compute numerator sum
+        BigInteger numeratorSum = BigInteger.ZERO;
+        for (int i = 0; i < n; i++) {
+            BigInteger termNum = yList[i];
+            BigInteger termDen = BigInteger.ONE;
+            for (int j = 0; j < n; j++) {
+                if (i != j) {
+                    termNum = termNum.multiply(xList[j].negate());
+                    termDen = termDen.multiply(xList[i].subtract(xList[j]));
+                }
+            }
+            numeratorSum = numeratorSum.add(termNum.multiply(commonDenominator.divide(termDen)));
+        }
+
+        // Final division
+        return numeratorSum.divide(commonDenominator);
+    }
+}
